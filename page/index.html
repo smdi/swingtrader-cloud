@@ -99,7 +99,7 @@ ul.how { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-dir
 <header class="bar"><div class="bar-in">
   <div class="brand">SwingTrader <small>paper portfolio · NSE</small></div>
   <nav id="tabs" aria-label="Pages">
-    <a href="#today">Today</a><a href="#stocks">Stocks</a><a href="#portfolio">Portfolio</a><a href="#experiments">Experiments</a><a href="#funds">Index funds</a><a href="#research">Research</a>
+    <a href="#today">Today</a><a href="#stocks">Stocks</a><a href="#portfolio">Portfolio</a><a href="#experiments">Experiments</a><a href="#funds">Index funds</a><a href="#balanced">Balanced</a><a href="#research">Research</a>
   </nav>
   <div class="status" id="status">Loading…</div>
 </div></header>
@@ -224,7 +224,7 @@ async function today() {
         b.rules.stop_loss ? h("li", {}, `Between decisions, a holding that closes ${Math.round(b.rules.stop_loss * 100)}% or more below its buy price is sold at the next open, and a red-flag company announcement (auditor resigning, default, fraud, regulator action, ...) sells it too.`) : null,
         b.rules.sector_cap ? h("li", {}, `At most ${b.rules.sector_cap} stocks from one sector.`) : null,
         h("li", {}, "Tested 2010–2026 after all charges: see ", h("a", {href: "#research"}, "Research"), "."))))));
-  const names = {daily_data: "Data", paper_book: "Portfolio", experiments: "Experiments", index_funds: "Index funds", morning_fill: "Morning fill", stop_live: "Stop", backtest: "Backtest"};
+  const names = {daily_data: "Data", paper_book: "Portfolio", experiments: "Experiments", index_funds: "Index funds", balanced: "Balanced", morning_fill: "Morning fill", stop_live: "Stop", backtest: "Backtest"};
   out.push(card(h("h2", {}, "Last updates"), h("div", {class: "scroll"}, h("table", {class: "small"},
     h("thead", {}, h("tr", {}, h("th", {}, "Finished"), h("th", {}, "Job"), h("th", {}, "For"), h("th", {}, "Result"))),
     h("tbody", {}, d.last_jobs.length ? d.last_jobs.map(j => h("tr", {},
@@ -582,8 +582,85 @@ async function funds() {
   }];
 }
 
+// ---------------------------------------------------------------- Balanced
+async function balanced() {
+  const d = await load("balanced");
+  const b = d.book, bt = d.backtest;
+  const w = m => Math.round(m.weight * 100) + "%";
+  const mixText = d.mix.map(m => `${w(m)} ${m.asset.toLowerCase()} (${m.symbol})`).join(", ");
+  const out = [];
+  out.push(h("div", {class: "head"}, h("div", {}, h("h1", {}, "Balanced"),
+    h("p", {class: "sub"}, `A separate pretend portfolio of ${inr(d.capital)} spread across shares, gold and government bonds: ${mixText}. Set back to these weights every January. It never touches the other portfolios.`)),
+    b ? h("div", {class: "small muted"}, `Started ${day(b.started_on)}${d.last ? " · updated for " + day(d.last.date) : ""}`) : null));
+  if (!b) out.push(h("div", {class: "alert info"}, `It starts on the next evening update: ${inr(d.capital)} split as ${mixText}, bought at the next official open.`));
+  else if (!d.last) out.push(h("div", {class: "alert info"}, `Decided at the close of ${day(b.started_on)}: buy ${mixText} with ${inr(b.capital)} at the official open on ${day(b.buy_on)}. The evening update records the trades.`));
+  if (d.last) out.push(h("div", {class: "kpis"},
+    h("div", {class: "card kpi"}, h("div", {class: "label"}, "Value"), h("div", {class: "value"}, inr(d.last.value)),
+      h("div", {class: "note"}, `at the close of ${day(d.last.date)}`), h("div", {class: "note"}, `started with ${inr(b.capital)}`)),
+    h("div", {class: "card kpi"}, h("div", {class: "label"}, "Since start"), h("div", {class: "value " + tone(d.return_pct)}, pct(d.return_pct)),
+      h("div", {class: "note"}, "NIFTY 50 ", h("span", {class: tone(d.nifty_pct)}, pct(d.nifty_pct)),
+        " · stock portfolio ", h("span", {class: tone(d.real_pct)}, pct(d.real_pct)))),
+    h("div", {class: "card kpi"}, h("div", {class: "label"}, "Worst fall so far"), h("div", {class: "value " + tone(d.worst_fall)}, pct(d.worst_fall, 1, false)),
+      h("div", {class: "note"}, "from its highest close")),
+    h("div", {class: "card kpi"}, h("div", {class: "label"}, "Next rebalance"), h("div", {class: "value"}, day(b.next_rebalance)),
+      h("div", {class: "note"}, "back to the weights at the open"))));
+  const box = h("div", {class: "chart"}, h("canvas", {"aria-label": "Balanced portfolio, NIFTY 50 and the stock portfolio since the start"}));
+  if (b) out.push(card(h("h2", {}, `Since the start (each = 100 on ${day(b.started_on)})`),
+    (d.series || []).length > 1 ? box : h("p", {class: "muted"}, "The chart appears after the second evening.")));
+  if (d.holdings) out.push(card(h("h2", {}, "Holdings"), h("div", {class: "scroll"}, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, "Asset"), h("th", {}, "Fund"), ["Target", "Now", "Units", "Last close", "Value"].map(x => h("th", {class: "num"}, x)))),
+    h("tbody", {}, d.holdings.map(x => h("tr", {}, td(x.asset), td(h("span", {class: "sym"}, x.symbol)),
+      td(w(x), "num"), td(pct(x.now_weight, 1, false), "num"), td(num(x.shares), "num"), td(inr(x.close, 2), "num"), td(inr(x.value), "num"))),
+      d.last.cash > 0.5 ? h("tr", {}, td("Cash"), td(""), td("", "num"), td(pct(d.last.cash / d.last.value * 100, 1, false), "num"), td(""), td(""), td(inr(d.last.cash), "num")) : null))),
+    h("p", {class: "small muted"}, d.mix.map(m => `${m.symbol}: ${m.name}, tracks ${m.tracks}.`).join(" "))));
+  if (bt) {
+    const [a0, a1] = bt.periods.A, [b0] = bt.periods.B;
+    const cell = s => s ? [h("span", {class: tone(s.ret)}, pct(s.ret)), "/yr · fall ", h("span", {class: tone(s.fall)}, pct(s.fall, 0, false))] : "–";
+    const label = r => Array.isArray(r.mix) ? `${Math.round(r.mix[0] * 100)} / ${Math.round(r.mix[1] * 100)} / ${Math.round(r.mix[2] * 100)}` : r.mix;
+    const isChosen = r => Array.isArray(r.mix) && r.mode === bt.chosen.mode && r.mix.every((x, i) => Math.abs(x - bt.chosen.mix[i]) < 1e-6);
+    const rows = bt.rows.slice().sort((x, y) => (Array.isArray(y.mix) - Array.isArray(x.mix)) || (y.A.ratio - x.A.ratio));
+    out.push(card(h("h2", {}, "Why this mix"),
+      h("ul", {class: "how"},
+        h("li", {}, "Tested 2014–2026 on NSE's own index files: Nifty Next 50 (dividends added), gold (GOLDBEES's own prices) and the Nifty 8–13 yr government bond index, fund fees and trading charges included."),
+        h("li", {}, "Tried: shares 50, 60 or 70%; gold 10, 20 or 30%; bonds the rest (at least 10%). Each set back to its weights every January, or whenever one asset drifted 5 points."),
+        h("li", {}, `The rule, fixed before looking at 2019–26: the best return per unit of worst fall from ${day(a0)} to ${day(a1)}, kept only if 2019–26 also gives more return per unit of fall than Nifty Next 50 alone and a worst fall at least a third smaller. It passed: worst fall −18% against −36%.`),
+        h("li", {}, `The bond fund follows its index: ${bt.etf_check.map(e => `${e.fund} ${pct(e.etf)}/yr vs index ${pct(e.index)} (${e.span})`).join("; ")}.`),
+        h("li", {}, "The price of calm: about 2–4% a year less than shares alone when markets rise steadily. Gold had a very strong run in 2025–26; it earned almost nothing in 2014–18.")),
+      h("div", {class: "scroll"}, h("table", {class: "small"},
+        h("thead", {}, h("tr", {}, h("th", {}, "Shares / gold / bonds %"), h("th", {}, "Rebalance"), h("th", {class: "num"}, "2014–18"), h("th", {class: "num"}, "2019–26"), h("th", {class: "num"}, "Return ÷ fall, 2014–18"))),
+        h("tbody", {}, rows.map(r => h("tr", {},
+          td(isChosen(r) ? h("b", {}, label(r) + " ✓") : label(r)), td(r.mode === "year" ? "each January" : r.mode === "drift5" ? "5-point drift" : "–", "small"),
+          td(cell(r.A), "num"), td(cell(r.B), "num"), td(num(r.A.ratio), "num")))))),
+      h("p", {class: "small muted"}, "Taxes differ by asset (as far as we know, rules can change): the shares fund as listed shares (20% within a year, 12.5% above ₹1.25 lakh after); gold ETFs 12.5% after a year, your slab rate before; bond funds bought since April 2023 at your slab rate however long held. The January rebalance sells a little, which can be taxed. Not tax advice.")));
+    const btBox = h("div", {class: "chart"}, h("canvas", {"aria-label": "Growth of 100 since 2014"}));
+    out.push(card(h("h2", {}, "Growth of ₹100 since May 2014 (log scale)"), btBox));
+    out.btBox = btBox;
+  }
+  if ((d.fills || []).length) out.push(card(h("h2", {}, "Trades"), h("div", {class: "scroll"}, h("table", {class: "small"},
+    h("thead", {}, h("tr", {}, ["Date", "Fund", "Side"].map(x => h("th", {}, x)), ["Units", "Open", "Paid at", "Amount", "Charges"].map(x => h("th", {class: "num"}, x)), h("th", {}, "Why"))),
+    h("tbody", {}, d.fills.map(x => h("tr", {}, td(day(x.date)), td(x.symbol), td(x.side), td(num(x.shares), "num"), td(inr(x.price, 2), "num"),
+      td(inr(x.fill_price, 2), "num"), td(inr(x.value), "num"), td(inr(x.charges, 2), "num"), td(x.reason === "start" ? "first buy" : "January rebalance", "small"))))))));
+  const btBox = out.btBox;
+  return [out, () => {
+    const s = d.series || [];
+    if (b && s.length > 1) lineChart(box.firstChild, s.map(r => r.date), [
+      {label: "Balanced", data: s.map(r => r.bal_idx), borderColor: css("--up")},
+      {label: "Stock portfolio", data: s.map(r => r.real_idx), borderColor: css("--fg")},
+      {label: "NIFTY 50", data: s.map(r => r.nifty_idx), borderColor: css("--accent"), borderWidth: 1.5, borderDash: [4, 3]}]);
+    if (bt && btBox) {
+      const names = Object.keys(bt.monthly);
+      const months = [...new Set(names.flatMap(n => Object.keys(bt.monthly[n])))].sort();
+      const colors = [css("--up"), "#8e6bd6", css("--accent"), "#d08a1d", "#2aa198"];
+      lineChart(btBox.firstChild, months.map(m => m.slice(0, 7)), names.map((n, i) => {
+        const m = bt.monthly[n], first = months.find(k => m[k] != null);
+        return {label: n, data: months.map(k => m[k] != null ? m[k] / m[first] * 100 : null), borderColor: colors[i % colors.length], borderWidth: i === 0 ? 2.5 : 1.5};
+      }), {log: true});
+    }
+  }];
+}
+
 // ---------------------------------------------------------------- router
-const PAGES = {today, stocks, portfolio, experiments, funds, research};
+const PAGES = {today, stocks, portfolio, experiments, funds, balanced, research};
 let seq = 0;
 async function route() {
   const my = ++seq;

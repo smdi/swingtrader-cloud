@@ -197,6 +197,39 @@ CREATE TABLE IF NOT EXISTS idx_values (
     nifty       REAL,
     real        REAL                               -- the stock portfolio's value that day (paper_values)
 ) WITHOUT ROWID;
+-- Balanced (3 Dec 2026): a separate paper portfolio across shares, gold and
+-- government bonds (ETFs), rebalanced each January (strategy/balanced.py).
+CREATE TABLE IF NOT EXISTS bal_book (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    capital     REAL NOT NULL,
+    started_on  TEXT NOT NULL,                     -- the close it was decided at; bought at the next open
+    mix         TEXT NOT NULL                      -- JSON list: asset, symbol, weight, ...
+);
+CREATE TABLE IF NOT EXISTS bal_positions (
+    symbol      TEXT PRIMARY KEY,
+    shares      REAL NOT NULL,
+    close       REAL                               -- the last close
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS bal_fills (
+    date        TEXT NOT NULL,
+    symbol      TEXT NOT NULL,
+    side        TEXT NOT NULL,
+    shares      REAL NOT NULL,
+    price       REAL NOT NULL,                     -- NSE's official open
+    fill_price  REAL NOT NULL,                     -- after slippage
+    value       REAL NOT NULL,                     -- paid (buy) or received (sell, net)
+    charges     REAL NOT NULL,
+    reason      TEXT NOT NULL,                     -- start | rebalance
+    PRIMARY KEY (date, symbol, side)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS bal_values (
+    date        TEXT PRIMARY KEY,
+    value       REAL NOT NULL,
+    cash        REAL NOT NULL,
+    parts       TEXT NOT NULL,                     -- JSON {symbol: value at the close}
+    nifty       REAL,
+    real        REAL                               -- the stock portfolio's value that day
+) WITHOUT ROWID;
 -- Experiments (21 Oct 2026): pretend portfolios replayed from their start each
 -- evening by strategy/experiments.py. Never read or written by the paper book.
 CREATE TABLE IF NOT EXISTS exp_values (

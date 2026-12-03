@@ -175,7 +175,25 @@ def tick(conn, client, now: datetime, *, kite=None, calendar=None, log=logger.in
         run_index_funds(conn, log=log)
     except Exception as exc:
         log(f"index funds not updated: {exc}")
+    # 5. balanced: a separate paper portfolio across shares, gold and bonds (strategy/balanced.py)
+    try:
+        run_balanced(conn, log=log)
+    except Exception as exc:
+        log(f"balanced not updated: {exc}")
     return done
+
+
+def run_balanced(conn, *, log=logger.info):
+    from strategy import balanced
+    started = clock.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        out = balanced.update(conn, log=log)
+    except Exception as exc:
+        _log_job(conn, "balanced", started, "error", {"error": str(exc)[:500]})
+        raise
+    if out.get("status") == "started" or out.get("sessions"):
+        _log_job(conn, "balanced", started, "ok", out)
+    return out
 
 
 def run_index_funds(conn, *, log=logger.info):
