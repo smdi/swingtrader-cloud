@@ -69,6 +69,8 @@ def build(conn, today: date, ran_at: datetime, run_log: list) -> dict:
         "rule_sales": q.rule_sales(conn), "news": q.announcements(conn, held, today=today),
         "media": q.media_news(conn, held, today=today), "media_at": q.media_news_time(conn), "book": q.book(conn)}
     out["experiments.json"] = q.experiments(conn, today)
+    from strategy import index_funds
+    out["index_funds.json"] = index_funds.view(conn, today)
     runs = q.runs(conn)
     out["research.json"] = {"runs": runs, "series": {str(r["id"]): q.run_values(conn, r["id"]) for r in runs},
                             "costs": _costs()}

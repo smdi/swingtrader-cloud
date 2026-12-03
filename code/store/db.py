@@ -169,6 +169,34 @@ CREATE TABLE IF NOT EXISTS paper_values (
     nifty       REAL,
     all_screened REAL                              -- all screened stocks, equal amounts, from the start = 1.0
 ) WITHOUT ROWID;
+-- Index funds (3 Dec 2026): a separate paper portfolio holding one index ETF,
+-- bought at the official open and held (strategy/index_funds.py).
+CREATE TABLE IF NOT EXISTS idx_book (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    capital     REAL NOT NULL,
+    started_on  TEXT NOT NULL,                     -- the close it was decided at; bought at the next open
+    fund        TEXT NOT NULL                      -- JSON: index, symbol, why
+);
+CREATE TABLE IF NOT EXISTS idx_fills (
+    date        TEXT NOT NULL,
+    symbol      TEXT NOT NULL,
+    side        TEXT NOT NULL,
+    shares      REAL NOT NULL,
+    price       REAL NOT NULL,                     -- NSE's official open
+    fill_price  REAL NOT NULL,                     -- after slippage
+    value       REAL NOT NULL,                     -- paid (buy) or received (sell, net)
+    charges     REAL NOT NULL,
+    PRIMARY KEY (date, symbol, side)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS idx_values (
+    date        TEXT PRIMARY KEY,
+    value       REAL NOT NULL,
+    cash        REAL NOT NULL,
+    shares      REAL NOT NULL,                     -- after any split since the buy
+    close       REAL,                              -- the fund's close
+    nifty       REAL,
+    real        REAL                               -- the stock portfolio's value that day (paper_values)
+) WITHOUT ROWID;
 -- Experiments (21 Oct 2026): pretend portfolios replayed from their start each
 -- evening by strategy/experiments.py. Never read or written by the paper book.
 CREATE TABLE IF NOT EXISTS exp_values (

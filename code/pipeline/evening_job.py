@@ -170,7 +170,25 @@ def tick(conn, client, now: datetime, *, kite=None, calendar=None, log=logger.in
         run_experiments(conn, calendar=calendar, log=log)
     except Exception as exc:
         log(f"experiments not updated: {exc}")
+    # 4. index funds: a separate paper portfolio holding one index ETF (strategy/index_funds.py)
+    try:
+        run_index_funds(conn, log=log)
+    except Exception as exc:
+        log(f"index funds not updated: {exc}")
     return done
+
+
+def run_index_funds(conn, *, log=logger.info):
+    from strategy import index_funds
+    started = clock.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        out = index_funds.update(conn, log=log)
+    except Exception as exc:
+        _log_job(conn, "index_funds", started, "error", {"error": str(exc)[:500]})
+        raise
+    if out.get("status") == "started" or out.get("sessions"):
+        _log_job(conn, "index_funds", started, "ok", out)
+    return out
 
 
 def run_experiments(conn, *, calendar, log=logger.info):

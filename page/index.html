@@ -99,7 +99,7 @@ ul.how { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-dir
 <header class="bar"><div class="bar-in">
   <div class="brand">SwingTrader <small>paper portfolio · NSE</small></div>
   <nav id="tabs" aria-label="Pages">
-    <a href="#today">Today</a><a href="#stocks">Stocks</a><a href="#portfolio">Portfolio</a><a href="#experiments">Experiments</a><a href="#research">Research</a>
+    <a href="#today">Today</a><a href="#stocks">Stocks</a><a href="#portfolio">Portfolio</a><a href="#experiments">Experiments</a><a href="#funds">Index funds</a><a href="#research">Research</a>
   </nav>
   <div class="status" id="status">Loading…</div>
 </div></header>
@@ -224,7 +224,7 @@ async function today() {
         b.rules.stop_loss ? h("li", {}, `Between decisions, a holding that closes ${Math.round(b.rules.stop_loss * 100)}% or more below its buy price is sold at the next open, and a red-flag company announcement (auditor resigning, default, fraud, regulator action, ...) sells it too.`) : null,
         b.rules.sector_cap ? h("li", {}, `At most ${b.rules.sector_cap} stocks from one sector.`) : null,
         h("li", {}, "Tested 2010–2026 after all charges: see ", h("a", {href: "#research"}, "Research"), "."))))));
-  const names = {daily_data: "Data", paper_book: "Portfolio", experiments: "Experiments", morning_fill: "Morning fill", stop_live: "Stop", backtest: "Backtest"};
+  const names = {daily_data: "Data", paper_book: "Portfolio", experiments: "Experiments", index_funds: "Index funds", morning_fill: "Morning fill", stop_live: "Stop", backtest: "Backtest"};
   out.push(card(h("h2", {}, "Last updates"), h("div", {class: "scroll"}, h("table", {class: "small"},
     h("thead", {}, h("tr", {}, h("th", {}, "Finished"), h("th", {}, "Job"), h("th", {}, "For"), h("th", {}, "Result"))),
     h("tbody", {}, d.last_jobs.length ? d.last_jobs.map(j => h("tr", {},
@@ -499,8 +499,91 @@ async function stock(symbol) {
   }];
 }
 
+// ---------------------------------------------------------------- Index funds
+async function funds() {
+  const d = await load("index_funds");
+  const f = d.fund, b = d.book, bt = d.backtest;
+  const out = [];
+  out.push(h("div", {class: "head"}, h("div", {}, h("h1", {}, "Index funds"),
+    h("p", {class: "sub"}, `A separate pretend portfolio of ${inr(d.capital)} in one index fund, bought once and held. It never touches the stock portfolio or the experiments.`)),
+    b ? h("div", {class: "small muted"}, `Started ${day(b.started_on)}${d.last ? " · updated for " + day(d.last.date) : ""}`) : null));
+  if (!b) out.push(h("div", {class: "alert info"}, `It starts on the next evening update: ${inr(d.capital)} in ${f.symbol} (${f.index}), bought at the next official open.`));
+  else if (!d.position) out.push(h("div", {class: "alert info"}, `Decided at the close of ${day(b.started_on)}: buy ${f.symbol} with ${inr(b.capital)} at the official open on ${day(b.buy_on)}. The evening update records the trade.`));
+  if (d.position) {
+    const p = d.position, t = d.tax;
+    out.push(h("div", {class: "kpis"},
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "Value"), h("div", {class: "value"}, inr(d.last.value)),
+        h("div", {class: "note"}, `at the close of ${day(d.last.date)}`), h("div", {class: "note"}, `started with ${inr(b.capital)}`)),
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "Since start"), h("div", {class: "value " + tone(d.return_pct)}, pct(d.return_pct)),
+        h("div", {class: "note"}, "NIFTY 50 ", h("span", {class: tone(d.nifty_pct)}, pct(d.nifty_pct)),
+          " · stock portfolio ", h("span", {class: tone(d.real_pct)}, pct(d.real_pct)))),
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "Holding"), h("div", {class: "value"}, f.symbol),
+        h("div", {class: "note"}, `${num(p.shares)} units · ${f.index}`), h("div", {class: "note"}, `worst fall so far ${pct(d.worst_fall, 1, false)}`)),
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "If sold today, after tax"), h("div", {class: "value"}, inr(t.after_tax)),
+        h("div", {class: "note"}, t.gain <= 0 ? "no gain, no tax" : t.long_term ? `long-term: 12.5% above ₹1.25 lakh = ${inr(t.tax)}` : `short-term: 20% = ${inr(t.tax)}`),
+        h("div", {class: "note"}, t.long_term ? "held over a year" : `long-term (lower tax) from ${day(t.long_term_from)}`))));
+  }
+  const box = h("div", {class: "chart"}, h("canvas", {"aria-label": "Index fund, NIFTY 50 and the stock portfolio since the start"}));
+  if (b) out.push(card(h("h2", {}, `Since the start (each = 100 on ${day(b.started_on)})`),
+    (d.series || []).length > 1 ? box : h("p", {class: "muted"}, "The chart appears after the second evening.")));
+  if (d.position) {
+    const p = d.position;
+    out.push(card(h("h2", {}, "Holding"), h("div", {class: "scroll"}, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Fund"), ["Units", "Bought at", "Last close", "Paid", "Value", "Gain"].map(x => h("th", {class: "num"}, x)), h("th", {}, "Since"))),
+      h("tbody", {}, h("tr", {}, td(h("span", {class: "sym"}, p.symbol)), td(num(p.shares), "num"), td(inr(p.buy_price, 2), "num"),
+        td(inr(p.close, 2), "num"), td(inr(p.cost), "num"), td(inr(p.value), "num"), td(pct(p.gain_pct), "num " + tone(p.gain_pct)), td(day(p.bought_on), "small"))))),
+      h("p", {class: "small muted"}, f.name + ".")));
+  }
+  // why this fund
+  if (bt) {
+    const [a0, a1] = bt.periods.A, [b0] = bt.periods.B;
+    const cell = (s, partial) => s ? [h("span", {class: tone(s.ret)}, pct(s.ret)), "/yr · fall ", h("span", {class: tone(s.fall)}, pct(s.fall, 0, false)),
+      partial ? h("span", {class: "muted"}, ` (from ${day(s.from)})`) : null] : h("span", {class: "muted"}, "–");
+    const rows = bt.rows.slice().sort((x, y) => (y.full_history - x.full_history) || ((y.A || {}).ratio || -9) - ((x.A || {}).ratio || -9));
+    out.push(card(h("h2", {}, "Why this fund"),
+      h("p", {}, h("b", {}, `${f.index} (${f.symbol}). `), f.why),
+      h("ul", {class: "how"},
+        h("li", {}, "Tested on NSE's own daily index files, 2012–2026, as total return (dividends added) less a yearly fund fee, bought and held. Mixes of two indices are rebalanced each January, charges included."),
+        h("li", {}, `The rule, fixed before looking at 2019–26: the best return per unit of worst fall in ${day(a0)} – ${day(a1)} among indices with that whole history, kept only if it also beats Nifty 50 on both return and worst fall from ${day(b0)}.`),
+        h("li", {}, "Newer indices (momentum, quality, low volatility...) only have NSE prices from their launch, so they could not be judged on the first period. They are listed for reference."),
+        h("li", {}, ["The real fund follows its index closely: ", bt.etf_check.map((e, i) => [i ? "; " : "", `${e.fund} ${pct(e.A[0])}/yr vs index ${pct(e.A[1])} (2012–18), ${pct(e.B[0])} vs ${pct(e.B[1])} (2020–26)`]), ". The gap is the fund's costs and dividends paid out in its early years."])),
+      h("div", {class: "scroll"}, h("table", {class: "small"},
+        h("thead", {}, h("tr", {}, h("th", {}, "Index"), h("th", {}, "Fund to buy"), h("th", {class: "num"}, "2012–18"), h("th", {class: "num"}, "2019–26"), h("th", {class: "num"}, "Return ÷ fall, 2012–18"))),
+        h("tbody", {}, rows.map(r => h("tr", {},
+          td(r.name === f.index ? h("b", {}, r.name + " ✓") : r.name), td(/[?-]/.test(r.etf) || r.etf === "mix" ? h("span", {class: "muted"}, r.etf === "mix" ? "two funds" : "–") : r.etf, "small"),
+          td(cell(r.A, !r.full_history), "num"), td(cell(r.B, r.B && r.B.from > b0), "num"),
+          td(r.A && r.full_history ? num(r.A.ratio) : h("span", {class: "muted"}, "short history"), "num")))))),
+      h("p", {class: "small muted"}, "Past returns do not promise future ones. A fall of 35–40% happened to every index in 2020; a fund held through it recovered, one sold in it did not.")));
+    const btBox = h("div", {class: "chart"}, h("canvas", {"aria-label": "Growth of 100 in each index since 2012"}));
+    out.push(card(h("h2", {}, "Growth of ₹100 since 2012, total return (log scale)"), btBox));
+    out.btBox = btBox;
+  }
+  if ((d.fills || []).length) out.push(card(h("h2", {}, "Trades"), h("div", {class: "scroll"}, h("table", {class: "small"},
+    h("thead", {}, h("tr", {}, ["Date", "Fund", "Side"].map(x => h("th", {}, x)), ["Units", "Open", "Paid at", "Amount", "Charges"].map(x => h("th", {class: "num"}, x)))),
+    h("tbody", {}, d.fills.map(x => h("tr", {}, td(day(x.date)), td(x.symbol), td(x.side), td(num(x.shares), "num"), td(inr(x.price, 2), "num"),
+      td(inr(x.fill_price, 2), "num"), td(inr(x.value), "num"), td(inr(x.charges, 2), "num"))))))));
+  const btBox = out.btBox;
+  return [out, () => {
+    const s = d.series || [];
+    if (b && s.length > 1) lineChart(box.firstChild, s.map(r => r.date), [
+      {label: `${f.symbol} (${f.index})`, data: s.map(r => r.fund_idx), borderColor: css("--up")},
+      {label: "Stock portfolio", data: s.map(r => r.real_idx), borderColor: css("--fg")},
+      {label: "NIFTY 50", data: s.map(r => r.nifty_idx), borderColor: css("--accent"), borderWidth: 1.5, borderDash: [4, 3]}]);
+    if (bt && btBox) {
+      const names = Object.keys(bt.monthly);
+      const months = [...new Set(names.flatMap(n => Object.keys(bt.monthly[n])))].sort();
+      const colors = [css("--up"), css("--accent"), "#8e6bd6", "#d08a1d", "#d0567a"];
+      lineChart(btBox.firstChild, months.map(m => m.slice(0, 7)), names.map((n, i) => {
+        const m = bt.monthly[n], first = months.find(k => m[k] != null);
+        return {label: n, data: months.map(k => m[k] != null ? m[k] / m[first] * 100 : null), borderColor: colors[i % colors.length],
+                borderWidth: n === f.index ? 2.5 : 1.5};
+      }), {log: true});
+    }
+  }];
+}
+
 // ---------------------------------------------------------------- router
-const PAGES = {today, stocks, portfolio, experiments, research};
+const PAGES = {today, stocks, portfolio, experiments, funds, research};
 let seq = 0;
 async function route() {
   const my = ++seq;
