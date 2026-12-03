@@ -24,6 +24,9 @@ from datetime import date
 from pathlib import Path
 
 CAPITAL = 100_000.0
+# The book was set up on the evening of 3 Dec 2026: its first buy is at the open after that
+# close (4 Dec), never at an open that had already happened when it was set up.
+EARLIEST_START = "2026-12-03"
 MIX = [
     {"asset": "Shares", "symbol": "JUNIORBEES", "weight": 0.5, "tracks": "Nifty Next 50",
      "name": "Nippon India ETF Nifty Next 50 Junior BeES", "stt": True},
@@ -76,8 +79,11 @@ def update(conn, log=print) -> dict:
     latest = conn.execute("SELECT max(date) FROM prices WHERE source = 'nse'").fetchone()[0]
     if not latest:
         return {"status": "no prices"}
+    if not conn.execute("SELECT 1 FROM bal_fills LIMIT 1").fetchone():
+        conn.execute("UPDATE bal_book SET started_on = ? WHERE started_on < ?", (EARLIEST_START, EARLIEST_START))
     book = conn.execute("SELECT capital, started_on, mix FROM bal_book WHERE id = 1").fetchone()
     if not book:
+        latest = max(latest, EARLIEST_START)
         conn.execute("INSERT INTO bal_book (id, capital, started_on, mix) VALUES (1, ?, ?, ?)",
                      (CAPITAL, latest, json.dumps(MIX)))
         conn.commit()
