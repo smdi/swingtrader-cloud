@@ -99,7 +99,7 @@ ul.how { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-dir
 <header class="bar"><div class="bar-in">
   <div class="brand">SwingTrader <small>paper portfolio · NSE</small></div>
   <nav id="tabs" aria-label="Pages">
-    <a href="#today">Today</a><a href="#stocks">Stocks</a><a href="#portfolio">Portfolio</a><a href="#experiments">Experiments</a><a href="#funds">Index funds</a><a href="#balanced">Balanced</a><a href="#research">Research</a>
+    <a href="#today">Today</a><a href="#stocks">Stocks</a><a href="#portfolio">Portfolio</a><a href="#experiments">Experiments</a><a href="#funds">Index funds</a><a href="#balanced">Balanced</a><a href="#dip">Dip</a><a href="#research">Research</a>
   </nav>
   <div class="status" id="status">Loading…</div>
 </div></header>
@@ -224,7 +224,7 @@ async function today() {
         b.rules.stop_loss ? h("li", {}, `Between decisions, a holding that closes ${Math.round(b.rules.stop_loss * 100)}% or more below its buy price is sold at the next open, and a red-flag company announcement (auditor resigning, default, fraud, regulator action, ...) sells it too.`) : null,
         b.rules.sector_cap ? h("li", {}, `At most ${b.rules.sector_cap} stocks from one sector.`) : null,
         h("li", {}, "Tested 2010–2026 after all charges: see ", h("a", {href: "#research"}, "Research"), "."))))));
-  const names = {daily_data: "Data", paper_book: "Portfolio", experiments: "Experiments", index_funds: "Index funds", balanced: "Balanced", morning_fill: "Morning fill", stop_live: "Stop", backtest: "Backtest"};
+  const names = {daily_data: "Data", paper_book: "Portfolio", experiments: "Experiments", index_funds: "Index funds", balanced: "Balanced", dip: "Dip experiment", morning_fill: "Morning fill", stop_live: "Stop", backtest: "Backtest"};
   out.push(card(h("h2", {}, "Last updates"), h("div", {class: "scroll"}, h("table", {class: "small"},
     h("thead", {}, h("tr", {}, h("th", {}, "Finished"), h("th", {}, "Job"), h("th", {}, "For"), h("th", {}, "Result"))),
     h("tbody", {}, d.last_jobs.length ? d.last_jobs.map(j => h("tr", {},
@@ -659,8 +659,80 @@ async function balanced() {
   }];
 }
 
+// ---------------------------------------------------------------- Dip experiment
+async function dip() {
+  const d = await load("dip");
+  const b = d.book, bt = d.backtest, st = d.settings;
+  const out = [];
+  const intro = `A separate pretend portfolio of ${inr(d.capital)}. It buys a stock after it falls ${Math.abs(st.threshold_pct)}% or more below its ${st.average_days}-day average, and sells when it recovers to that average, after a ${st.stop_pct}% stop-loss, or after ${st.hold_sessions} sessions. An experiment: the test before it started lost money. It never touches the other portfolios.`;
+  out.push(h("div", {class: "head"}, h("div", {}, h("h1", {}, "Dip experiment"), h("p", {class: "sub"}, intro)),
+    b ? h("div", {class: "small muted"}, `Started ${day(b.started_on)}${d.last ? " · updated for " + day(d.last.date) : ""}`) : null));
+  if (!b) out.push(h("div", {class: "alert info"}, `It starts on the next evening update with ${inr(d.capital)}.`));
+  if (d.last) {
+    const winners = d.win_rate == null ? "none closed yet" : `${Math.round(d.win_rate)}% winners · ${(d.positions || []).length} held`;
+    out.push(h("div", {class: "kpis"},
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "Value"), h("div", {class: "value"}, inr(d.last.value)),
+        h("div", {class: "note"}, `at the close of ${day(d.last.date)}`), h("div", {class: "note"}, `started with ${inr(b.capital)}`)),
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "Since start"), h("div", {class: "value " + tone(d.return_pct)}, pct(d.return_pct)),
+        h("div", {class: "note"}, "NIFTY 50 ", h("span", {class: tone(d.nifty_pct)}, pct(d.nifty_pct)))),
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "Worst fall so far"), h("div", {class: "value " + tone(d.worst_fall)}, pct(d.worst_fall, 1, false)),
+        h("div", {class: "note"}, "from its highest value")),
+      h("div", {class: "card kpi"}, h("div", {class: "label"}, "Trades"), h("div", {class: "value"}, String((d.closed || []).length)),
+        h("div", {class: "note"}, winners))));
+  }
+  const box = h("div", {class: "chart"}, h("canvas", {"aria-label": "Dip experiment and NIFTY 50 since the start"}));
+  if (b) out.push(card(h("h2", {}, `Since the start (each = 100 on ${day(b.started_on)})`),
+    (d.series || []).length > 1 ? box : h("p", {class: "muted"}, "The chart appears after the second evening.")));
+  if ((d.positions || []).length) {
+    const head = h("tr", {}, h("th", {}, "Stock"), h("th", {}, "Bought"), ["Units", "Entry", "Stop", "Last close"].map(x => h("th", {class: "num"}, x)));
+    const rows = d.positions.map(x => h("tr", {}, td(h("span", {class: "sym"}, x.symbol)), td(day(x.opened_on)),
+      td(num(x.shares), "num"), td(inr(x.entry, 2), "num"), td(inr(x.stop, 2), "num"), td(x.close ? inr(x.close, 2) : "–", "num")));
+    out.push(card(h("h2", {}, "Holdings"), h("div", {class: "scroll"}, h("table", {}, h("thead", {}, head), h("tbody", {}, rows)))));
+  }
+  if ((d.closed || []).length) {
+    const head = h("tr", {}, ["Stock", "Bought", "Sold", "Why it closed"].map(x => h("th", {}, x)), h("th", {class: "num"}, "Profit / loss"));
+    const rows = d.closed.slice().reverse().map(x => h("tr", {}, td(x.symbol), td(day(x.bought)), td(day(x.sold)), td(x.reason, "small"),
+      td(inr(x.pnl), "num " + tone(x.pnl))));
+    out.push(card(h("h2", {}, "Closed trades"), h("div", {class: "scroll"}, h("table", {class: "small"}, h("thead", {}, head), h("tbody", {}, rows)))));
+  }
+  if (bt) {
+    const cell = r => [h("span", {class: tone(r.cagr_pct)}, pct(r.cagr_pct)), " · fall ", h("span", {class: tone(r.worst_fall_pct)}, pct(r.worst_fall_pct, 0, false))];
+    const isChosen = r => r.threshold_pct === bt.chosen.threshold_pct && r.stop_pct === bt.chosen.stop_pct && r.risk_pct === bt.chosen.risk_pct;
+    const head = h("tr", {}, ["Below average", "Stop", "Risk per trade"].map(x => h("th", {}, x)),
+      h("th", {class: "num"}, "Per year, fall"), h("th", {class: "num"}, "Trades"), h("th", {class: "num"}, "Winners"));
+    const rows = bt.rows.map(r => h("tr", {},
+      td(isChosen(r) ? h("b", {}, `${r.threshold_pct}% ✓`) : `${r.threshold_pct}%`), td(`${r.stop_pct}%`), td(`${r.risk_pct}%`),
+      td(cell(r), "num"), td(String(r.trades), "num"), td(`${Math.round(r.win_pct)}%`, "num")));
+    const items = [
+      h("li", {}, `Tested on NSE prices from ${day(bt.window[0])} to ${day(bt.window[1])}: 12 settings, every one lost money. The least bad one (✓) is the one running here.`),
+      h("li", {}, `Nifty 50 over the same window: ${pct(bt.nifty_cagr_pct)} a year.`),
+      h("li", {}, bt.note)];
+    out.push(card(h("h2", {}, "Why these settings"), h("ul", {class: "how"}, items),
+      h("div", {class: "scroll"}, h("table", {class: "small"}, h("thead", {}, head), h("tbody", {}, rows)))));
+  }
+  if ((d.fills || []).length) {
+    const head = h("tr", {}, ["Date", "Stock", "Side", "Why"].map(x => h("th", {}, x)),
+      ["Units", "Open", "Paid at", "Amount", "Charges"].map(x => h("th", {class: "num"}, x)));
+    const rows = d.fills.slice().reverse().map(x => h("tr", {}, td(day(x.date)), td(x.symbol), td(x.side), td(x.reason, "small"),
+      td(num(x.shares), "num"), td(inr(x.price, 2), "num"), td(inr(x.fill_price, 2), "num"), td(inr(x.value), "num"), td(inr(x.charges, 2), "num")));
+    out.push(card(h("h2", {}, "Trades"), h("div", {class: "scroll"}, h("table", {class: "small"}, h("thead", {}, head), h("tbody", {}, rows)))));
+  }
+  const rules = [
+    h("li", {}, `Size: each new position risks ${st.risk_pct}% of the portfolio if its stop hits, up to ${st.max_weight_pct}% in one stock, at most ${st.max_positions} at a time.`),
+    h("li", {}, "Trades at NSE's official open, after the signal at a close. Stops are checked at the close, so a fall overnight can leave a bigger loss."),
+    h("li", {}, "Every listed stock with enough history is eligible, including small and thinly traded ones. A real account would need a liquidity filter."),
+    h("li", {}, "The settings were chosen on the same prices they are judged on, so the results overstate what to expect.")];
+  out.push(card(h("h2", {}, "Rules, risks and what is not included"), h("ul", {class: "how"}, rules)));
+  return [out, () => {
+    const s = d.series || [];
+    if (b && s.length > 1) lineChart(box.firstChild, s.map(r => r.date), [
+      {label: "Dip experiment", data: s.map(r => r.book_idx), borderColor: css("--up")},
+      {label: "NIFTY 50", data: s.map(r => r.nifty_idx), borderColor: css("--accent"), borderWidth: 1.5, borderDash: [4, 3]}]);
+  }];
+}
+
 // ---------------------------------------------------------------- router
-const PAGES = {today, stocks, portfolio, experiments, funds, balanced, research};
+const PAGES = {today, stocks, portfolio, experiments, funds, balanced, dip, research};
 let seq = 0;
 async function route() {
   const my = ++seq;

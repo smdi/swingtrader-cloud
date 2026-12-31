@@ -230,6 +230,40 @@ CREATE TABLE IF NOT EXISTS bal_values (
     nifty       REAL,
     real        REAL                               -- the stock portfolio's value that day
 ) WITHOUT ROWID;
+-- Dip experiment (31 Dec 2026): a separate paper portfolio replayed from its start each
+-- evening by strategy/dip.py. Never read or written by the other paper books.
+CREATE TABLE IF NOT EXISTS dip_book (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    capital     REAL NOT NULL,
+    started_on  TEXT NOT NULL                      -- the session it started at; trades from the next open
+);
+CREATE TABLE IF NOT EXISTS dip_fills (
+    date        TEXT NOT NULL,
+    symbol      TEXT NOT NULL,
+    side        TEXT NOT NULL,
+    shares      REAL NOT NULL,
+    price       REAL NOT NULL,                     -- NSE's official open
+    fill_price  REAL NOT NULL,                     -- after slippage
+    value       REAL NOT NULL,
+    charges     REAL NOT NULL,
+    reason      TEXT NOT NULL,                     -- signal | stop | back at average | time limit
+    PRIMARY KEY (date, symbol, side)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS dip_values (
+    date        TEXT PRIMARY KEY,
+    value       REAL NOT NULL,
+    cash        REAL NOT NULL,
+    held        INTEGER NOT NULL,
+    nifty       REAL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS dip_positions (
+    symbol      TEXT PRIMARY KEY,
+    shares      REAL NOT NULL,
+    entry       REAL NOT NULL,
+    stop        REAL NOT NULL,
+    opened_on   TEXT NOT NULL,
+    close       REAL
+) WITHOUT ROWID;
 -- Experiments (21 Oct 2026): pretend portfolios replayed from their start each
 -- evening by strategy/experiments.py. Never read or written by the paper book.
 CREATE TABLE IF NOT EXISTS exp_values (

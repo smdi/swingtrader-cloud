@@ -180,7 +180,25 @@ def tick(conn, client, now: datetime, *, kite=None, calendar=None, log=logger.in
         run_balanced(conn, log=log)
     except Exception as exc:
         log(f"balanced not updated: {exc}")
+    # 6. dip experiment: a separate paper portfolio on the 25-day dip rule (strategy/dip.py)
+    try:
+        run_dip(conn, log=log)
+    except Exception as exc:
+        log(f"dip experiment not updated: {exc}")
     return done
+
+
+def run_dip(conn, *, log=logger.info):
+    from strategy import dip
+    started = clock.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        out = dip.update(conn, log=log)
+    except Exception as exc:
+        _log_job(conn, "dip", started, "error", {"error": str(exc)[:500]})
+        raise
+    if out.get("status") == "started" or out.get("sessions"):
+        _log_job(conn, "dip", started, "ok", out)
+    return out
 
 
 def run_balanced(conn, *, log=logger.info):

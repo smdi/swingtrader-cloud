@@ -1,0 +1,149 @@
+{
+ "made_on": "2026-12-31",
+ "window": [
+  "2024-08-02",
+  "2026-12-30"
+ ],
+ "note": "Preliminary: about 2.3 years, one market phase. Costs in the test: 0.1% slippage per side, no brokerage or STT. Settings picked from this same test, so in-sample.",
+ "nifty_cagr_pct": 0.6,
+ "rows": [
+  {
+   "threshold_pct": -10,
+   "stop_pct": 5,
+   "hold": 10,
+   "risk_pct": 1,
+   "cagr_pct": -11.92,
+   "worst_fall_pct": -29.83,
+   "trades": 226,
+   "win_pct": 37.2,
+   "final": 736486.0
+  },
+  {
+   "threshold_pct": -10,
+   "stop_pct": 5,
+   "hold": 10,
+   "risk_pct": 2,
+   "cagr_pct": -11.92,
+   "worst_fall_pct": -29.83,
+   "trades": 226,
+   "win_pct": 37.2,
+   "final": 736486.0
+  },
+  {
+   "threshold_pct": -10,
+   "stop_pct": 8,
+   "hold": 10,
+   "risk_pct": 1,
+   "cagr_pct": -13.12,
+   "worst_fall_pct": -33.13,
+   "trades": 363,
+   "win_pct": 41.9,
+   "final": 712611.0
+  },
+  {
+   "threshold_pct": -10,
+   "stop_pct": 8,
+   "hold": 10,
+   "risk_pct": 2,
+   "cagr_pct": -14.2,
+   "worst_fall_pct": -37.23,
+   "trades": 234,
+   "win_pct": 47.0,
+   "final": 691474.0
+  },
+  {
+   "threshold_pct": -15,
+   "stop_pct": 5,
+   "hold": 10,
+   "risk_pct": 1,
+   "cagr_pct": -32.17,
+   "worst_fall_pct": -63.61,
+   "trades": 209,
+   "win_pct": 30.6,
+   "final": 392540.0
+  },
+  {
+   "threshold_pct": -15,
+   "stop_pct": 5,
+   "hold": 10,
+   "risk_pct": 2,
+   "cagr_pct": -32.17,
+   "worst_fall_pct": -63.61,
+   "trades": 209,
+   "win_pct": 30.6,
+   "final": 392540.0
+  },
+  {
+   "threshold_pct": -15,
+   "stop_pct": 8,
+   "hold": 10,
+   "risk_pct": 1,
+   "cagr_pct": -27.08,
+   "worst_fall_pct": -60.45,
+   "trades": 400,
+   "win_pct": 37.8,
+   "final": 467283.0
+  },
+  {
+   "threshold_pct": -15,
+   "stop_pct": 8,
+   "hold": 10,
+   "risk_pct": 2,
+   "cagr_pct": -36.41,
+   "worst_fall_pct": -69.4,
+   "trades": 153,
+   "win_pct": 32.0,
+   "final": 336028.0
+  },
+  {
+   "threshold_pct": -20,
+   "stop_pct": 5,
+   "hold": 10,
+   "risk_pct": 1,
+   "cagr_pct": -36.09,
+   "worst_fall_pct": -68.81,
+   "trades": 339,
+   "win_pct": 31.6,
+   "final": 340038.0
+  },
+  {
+   "threshold_pct": -20,
+   "stop_pct": 5,
+   "hold": 10,
+   "risk_pct": 2,
+   "cagr_pct": -36.09,
+   "worst_fall_pct": -68.81,
+   "trades": 339,
+   "win_pct": 31.6,
+   "final": 340038.0
+  },
+  {
+   "threshold_pct": -20,
+   "stop_pct": 8,
+   "hold": 10,
+   "risk_pct": 1,
+   "cagr_pct": -35.98,
+   "worst_fall_pct": -66.85,
+   "trades": 437,
+   "win_pct": 36.6,
+   "final": 341426.0
+  },
+  {
+   "threshold_pct": -20,
+   "stop_pct": 8,
+   "hold": 10,
+   "risk_pct": 2,
+   "cagr_pct": -38.27,
+   "worst_fall_pct": -73.29,
+   "trades": 298,
+   "win_pct": 34.2,
+   "final": 312762.0
+  }
+ ],
+ "chosen": {
+  "threshold_pct": -10,
+  "stop_pct": 5,
+  "hold": 10,
+  "risk_pct": 1
+ }
+}
